@@ -7,3 +7,7 @@ logs/
 *.log
 *.pdf
 *.txt
+!README.txt
+!README.md
+!requirements.txt
+!Requirements.txt
