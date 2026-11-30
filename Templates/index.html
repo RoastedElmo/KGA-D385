@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Gate System KGA1.2</title>
+
+    <!-- Silence favicon 404 -->
+    <link rel="icon" href="data:,">
+
+    <!-- MathJax: explicit LaTeX delimiters only so $ amounts and code brackets [...] are never mangled -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <!-- Marked.js for Cornell Notes Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --surface-color: #FFFFFF;
+            --text-color: #202124;
+            --muted-text: #5F6368;
+            --border-color: #DCDFE4;
+            --accent-blue: #0047AB;
+            --accent-purple: #6200EA;
+            --accent-orange: #E65100;
+            --accent-red: #B3261E;
+            --accent-green: #1B5E20;
+            --btn-hover: #EEF2F7;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-size: 16px;
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Start Overlay */
+        #start-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.92);
+            color: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            cursor: pointer;
+            text-align: center;
+            padding: 24px;
+        }
+
+        #start-overlay h1 {
+            font-size: 40px;
+            margin: 0 0 10px 0;
+        }
+
+        #start-overlay p {
+            font-size: 18px;
+            opacity: 0.85;
+            margin: 0;
+        }
+
+        /* Compact Sticky Top HUD */
+        #top-hud {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background-color: var(--surface-color);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: center;
+        }
+
+        #hud-inner {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .hud-stat {
+            color: var(--muted-text);
+        }
+
+        .hud-stat span {
+            color: var(--text-color);
+            font-weight: 700;
+        }
+
+        #timer-pill {
+            font-variant-numeric: tabular-nums;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--accent-blue);
+            background-color: #EAF1FB;
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+
+        #timer-pill.paused {
+            color: var(--accent-red);
+            background-color: #FDECEA;
+        }
+
+        #pause-btn {
+            background-color: var(--surface-color);
+            color: var(--text-color);
+            border: 1.5px solid var(--border-color);
+            border-radius: 6px;
+            padding: 5px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+
+        #pause-btn:hover {
+            background-color: var(--btn-hover);
+            border-color: var(--accent-blue);
+        }
+
+        #pause-btn.is-paused {
+            background-color: var(--accent-red);
+            border-color: var(--accent-red);
+            color: #FFFFFF;
+        }
+
+        /* Single-Section Main Workspace */
+        #main-container {
+            flex: 1;
+            width: 100%;
+            max-width: 900px;
+            margin: 28px auto 96px auto;
+            padding: 36px 40px;
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Cornell Notes Markdown Formatting */
+        #fable-content {
+            text-align: left;
+        }
+
+        #fable-content h1 {
+            margin-top: 0;
+            font-size: 28px;
+            color: var(--accent-blue);
+        }
+
+        #fable-content h2 {
+            font-size: 22px;
+            margin-top: 8px;
+        }
+
+        #fable-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 15px;
+        }
+
+        #fable-content th,
+        #fable-content td {
+            border: 1px solid var(--border-color);
+            padding: 12px 14px;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        #fable-content th {
+            background-color: #F0F4FA;
+            color: var(--accent-blue);
+            font-weight: 700;
+        }
+
+        #fable-content td:first-child {
+            width: 26%;
+            background-color: #FAFBFC;
+        }
+
+        #fable-content code {
+            background-color: #F1F3F4;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 0.92em;
+        }
+
+        /* Question & Answer Area */
+        #qa-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        #qa-divider {
+            border: none;
+            border-top: 2px solid var(--border-color);
+            width: 100%;
+            margin: 32px 0;
+        }
+
+        #layer-badge {
+            align-self: flex-start;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background-color: #EEF2F7;
+            margin-bottom: 16px;
+        }
+
+        #q-counter {
+            font-size: 13px;
+            color: var(--muted-text);
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        #q-label {
+            color: var(--text-color);
+            font-size: 19px;
+            font-weight: 600;
+            margin-bottom: 24px;
+            white-space: pre-wrap;
+            text-align: left;
+            line-height: 1.55;
+        }
+
+        #qa-container.math-mode #q-label {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 15px;
+            font-weight: 500;
+            background-color: #F8F9FA;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 18px 20px;
+            overflow-x: auto;
+        }
+
+        #mc-options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .mc-option-btn {
+            background-color: var(--surface-color);
+            color: var(--text-color);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            padding: 13px 18px;
+            font-size: 15px;
+            line-height: 1.45;
+            text-align: left;
+            white-space: pre-wrap;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+
+        #qa-container.math-mode .mc-option-btn {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 14px;
+        }
+
+        .mc-option-btn:hover:not(:disabled) {
+            background-color: var(--btn-hover);
+            border-color: var(--accent-blue);
+        }
+
+        .mc-option-btn:disabled {
+            cursor: default;
+        }
+
+        .mc-option-btn.selected-correct {
+            border-color: var(--accent-green);
+            background-color: #E8F5E9;
+            color: var(--accent-green);
+            font-weight: 700;
+        }
+
+        .mc-option-btn.selected-incorrect {
+            border-color: var(--accent-red);
+            background-color: #FFEBEE;
+            color: var(--accent-red);
+            font-weight: 700;
+        }
+
+        #text-input-container {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        #a-entry {
+            flex: 1;
+            font-size: 18px;
+            padding: 12px 14px;
+            border: 2px solid var(--text-color);
+            border-radius: 8px;
+        }
+
+        #submit-text-btn {
+            background-color: var(--accent-blue);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 8px;
+            padding: 0 22px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #feedback-label {
+            font-size: 17px;
+            font-weight: 700;
+            margin-top: 20px;
+            text-align: left;
+            white-space: pre-wrap;
+            min-height: 26px;
+        }
+
+        .primary-action-btn {
+            background-color: var(--accent-blue);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 8px;
+            padding: 13px 28px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+
+        .primary-action-btn:hover {
+            opacity: 0.92;
+        }
+
+        /* Floating Settings Gear Button (Bottom-Right) */
+        #settings-gear-btn {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background-color: var(--surface-color);
+            color: var(--text-color);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 1500;
+            transition: transform 0.2s ease, background-color 0.15s, color 0.15s;
+        }
+
+        #settings-gear-btn:hover {
+            transform: rotate(35deg);
+            background-color: var(--accent-blue);
+            color: #FFFFFF;
+            border-color: var(--accent-blue);
+        }
+
+        /* Settings Modal */
+        #settings-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1800;
+            padding: 20px;
+        }
+
+        #settings-modal {
+            width: 100%;
+            max-width: 420px;
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+            padding: 24px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        #close-settings-x {
+            background: none;
+            border: none;
+            font-size: 24px;
+            line-height: 1;
+            color: var(--muted-text);
+            cursor: pointer;
+            padding: 4px 8px;
+        }
+
+        #close-settings-x:hover {
+            color: var(--text-color);
+        }
+
+        .modal-subtitle {
+            margin: 0 0 18px 0;
+            font-size: 13px;
+            color: var(--muted-text);
+        }
+
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #ECEFF4;
+        }
+
+        .setting-row:last-of-type {
+            border-bottom: none;
+        }
+
+        .setting-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .setting-title {
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .setting-desc {
+            font-size: 12px;
+            color: var(--muted-text);
+        }
+
+        /* Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 46px;
+            height: 26px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background-color: #CBD5E1;
+            border-radius: 999px;
+            transition: background-color 0.2s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #FFFFFF;
+            border-radius: 50%;
+            transition: transform 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+
+        .switch input:checked + .slider {
+            background-color: var(--accent-blue);
+        }
+
+        .switch input:checked + .slider::before {
+            transform: translateX(20px);
+        }
+
+        .modal-footer {
+            margin-top: 20px;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 700px) {
+            #main-container {
+                margin: 12px auto 88px auto;
+                padding: 20px;
+                border-radius: 0;
+                border-left: none;
+                border-right: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="start-overlay">
+        <h1>Knowledge Gate Alpha 1.2</h1>
+        <p>Click anywhere to start</p>
+    </div>
+
+    <header id="top-hud">
+        <div id="hud-inner">
+            <div class="hud-group">
+                <div class="hud-stat">MODULE: <span id="module-progress">0 / 0</span></div>
+                <div class="hud-stat">SCORE: <span id="score-tracker">0 / 0</span></div>
+            </div>
+            <div class="hud-group">
+                <div id="timer-pill"><span id="timer-display">10:00</span></div>
+                <button id="pause-btn" type="button" title="Press Space to Pause or Resume">PAUSE</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-container">
+        <div id="fable-content"></div>
+
+        <section id="qa-container" class="hidden">
+            <hr id="qa-divider">
+            <div id="layer-badge"></div>
+            <div id="q-counter"></div>
+            <div id="q-label"></div>
+
+            <div id="mc-options-container" class="hidden"></div>
+
+            <div id="text-input-container" class="hidden">
+                <input type="text" id="a-entry" autocomplete="off" placeholder="Type your answer and press Enter...">
+                <button id="submit-text-btn" type="button">Submit</button>
+            </div>
+
+            <div id="feedback-label"></div>
+        </section>
+    </main>
+
+    <!-- Bottom-Right Floating Gear Button -->
+    <button id="settings-gear-btn" type="button" aria-label="Open Layer Settings" title="Layer Settings (Auto-Pauses)">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+    </button>
+
+    <!-- Settings Modal Pop-up -->
+    <div id="settings-modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div id="settings-modal">
+            <div class="modal-header">
+                <h2 id="settings-title">Layer Settings</h2>
+                <button id="close-settings-x" type="button" aria-label="Close Settings">&times;</button>
+            </div>
+            <p class="modal-subtitle">Timer automatically pauses while settings are open. Unlimited pauses allowed (Spacebar).</p>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Recognition Layer 1</span>
+                    <span class="setting-desc">Direct recall with reference notes visible</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="chk-rec1" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Recognition Layer 2</span>
+                    <span class="setting-desc">Shuffled recall without reference notes</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="chk-rec2" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Active Recall Layer 1</span>
+                    <span class="setting-desc">Typed recall with reference notes visible</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="chk-arc1" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Active Recall Layer 2</span>
+                    <span class="setting-desc">Shuffled typed recall without notes</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="chk-arc2" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Math Layer</span>
+                    <span class="setting-desc">Static code analysis, regression testing & logic</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="chk-math" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="modal-footer">
+                <button id="close-settings-btn" class="primary-action-btn" type="button">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Catch and surface any script error right on the overlay -->
+    <script>
+        window.addEventListener('error', (e) => {
+            const p = document.querySelector('#start-overlay p');
+            if (p) {
+                p.style.color = '#FF8A80';
+                p.innerText = `JS Error (line ${e.lineno}): ${e.message}`;
+            }
+        });
+    </script>
+
+    <script>
+        const ALL_LAYERS = ["RECOGNITION", "RECOGNITION_2", "ACTIVE_RECALL", "ACTIVE_RECALL_2", "MATH"];
+
+        let modules = [];
+        let currentModIdx = 0;
+        let correctAnswersOverall = 0;
+        let totalQuestionsOverall = 0;
+        let correctAnswersInModule = 0;
+        let totalQuestionsInModule = 0;
+
+        let isLoaded = false;
+        let loadError = null;
+        let hasStarted = false;
+        let isTransitioning = false;
+        let timeLeft = 600;
+        let timerInterval = null;
+        let nextStepTimeout = null;
+
+        let isPaused = false;
+        let isSettingsOpen = false;
+        let autoPausedBySettings = false;
+
+        const layerEnabled = {
+            RECOGNITION: true,
+            RECOGNITION_2: true,
+            ACTIVE_RECALL: true,
+            ACTIVE_RECALL_2: true,
+            MATH: true
+        };
+
+        let currentLayer = "READING";
+        let activeLayerSequence = [];
+        let currentSequenceIdx = 0;
+        let layerQueue = [];
+        let currentQIdx = 0;
+
+        const $ = (id) => document.getElementById(id);
+        const startOverlay = $('start-overlay');
+        const overlaySubtitle = startOverlay.querySelector('p');
+        const fableContent = $('fable-content');
+        const qaContainer = $('qa-container');
+        const qaDivider = $('qa-divider');
+        const layerBadge = $('layer-badge');
+        const qCounter = $('q-counter');
+        const qLabel = $('q-label');
+        const mcOptionsContainer = $('mc-options-container');
+        const textInputContainer = $('text-input-container');
+        const aEntry = $('a-entry');
+        const submitTextBtn = $('submit-text-btn');
+        const feedbackLabel = $('feedback-label');
+        const moduleProgress = $('module-progress');
+        const scoreTracker = $('score-tracker');
+        const timerDisplay = $('timer-display');
+        const timerPill = $('timer-pill');
+        const pauseBtn = $('pause-btn');
+        const settingsGearBtn = $('settings-gear-btn');
+        const settingsBackdrop = $('settings-modal-backdrop');
+        const closeSettingsX = $('close-settings-x');
+        const closeSettingsBtn = $('close-settings-btn');
+
+        const cleanCitations = (t) => (t || "").replace(/\[c[i]te:\s*\d+\]/gi, "");
+        const removePrefix = (t) => (t || "").replace(/^\s*[a-zA-Z][\)\.]\s+/, "");
+
+        function clearPendingTransition() {
+            if (nextStepTimeout) {
+                clearTimeout(nextStepTimeout);
+                nextStepTimeout = null;
+            }
+        }
+
+        function getLayerItems(mod, layer) {
+            if (layer === "RECOGNITION") return mod.recognition_layer_1 || [];
+            if (layer === "RECOGNITION_2") return mod.recognition_layer_2 || [];
+            if (layer === "ACTIVE_RECALL") return mod.active_recall_layer_1 || [];
+            if (layer === "ACTIVE_RECALL_2") return mod.active_recall_layer_2 || [];
+            if (layer === "MATH") return mod.math_layer || [];
+            return [];
+        }
+
+        function calculateModuleQuestions(mod) {
+            return ALL_LAYERS.reduce((sum, l) => sum + (layerEnabled[l] ? getLayerItems(mod, l).length : 0), 0);
+        }
+
+        function calculateOverallQuestions() {
+            totalQuestionsOverall = modules.reduce((sum, mod) => sum + calculateModuleQuestions(mod), 0);
+            updateScoreDisplay();
+        }
+
+        function updateScoreDisplay() {
+            const displayMod = modules.length > 0 ? Math.min(currentModIdx + 1, modules.length) : 0;
+            moduleProgress.innerText = `${displayMod} / ${modules.length}`;
+            scoreTracker.innerText = `${correctAnswersOverall} / ${totalQuestionsOverall}`;
+        }
+
+        function updatePauseUI() {
+            pauseBtn.innerText = isPaused ? "RESUME" : "PAUSE";
+            pauseBtn.classList.toggle('is-paused', isPaused);
+            timerPill.classList.toggle('paused', isPaused);
+        }
+
+        function pauseGame() {
+            isPaused = true;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            updatePauseUI();
+        }
+
+        function resumeGame() {
+            isPaused = false;
+            updatePauseUI();
+            if (hasStarted && !isSettingsOpen && !isTransitioning && currentModIdx < modules.length) {
+                startTimer();
+            }
+        }
+
+        function toggleManualPause() {
+            if (!hasStarted || isSettingsOpen || currentModIdx >= modules.length) return;
+            autoPausedBySettings = false;
+            isPaused ? resumeGame() : pauseGame();
+        }
+
+        function openSettingsModal() {
+            isSettingsOpen = true;
+            settingsBackdrop.classList.remove('hidden');
+            if (hasStarted && !isPaused) {
+                autoPausedBySettings = true;
+                pauseGame();
+            }
+        }
+
+        function closeSettingsModal() {
+            isSettingsOpen = false;
+            settingsBackdrop.classList.add('hidden');
+            if (hasStarted && autoPausedBySettings) {
+                autoPausedBySettings = false;
+                resumeGame();
+            }
+        }
+
+        function updateTimerDisplay() {
+            const safe = Math.max(0, timeLeft);
+            const m = String(Math.floor(safe / 60)).padStart(2, '0');
+            const s = String(safe % 60).padStart(2, '0');
+            timerDisplay.innerText = `${m}:${s}`;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            if (!hasStarted || isPaused || isSettingsOpen || isTransitioning) return;
+
+            timerInterval = setInterval(() => {
+                if (isPaused || isSettingsOpen) return;
+                timeLeft--;
+                updateTimerDisplay();
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    currentLayer === "READING" ? startQuestionPipeline() : handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        async function prepareModule() {
+            clearPendingTransition();
+            isTransitioning = false;
+
+            if (currentModIdx >= modules.length) {
+                fableContent.classList.remove('hidden');
+                fableContent.innerHTML = "<h2 style='text-align:center; color:var(--accent-green);'>All Modules Completed!</h2>";
+                qaContainer.classList.add('hidden');
+                clearInterval(timerInterval);
+                return;
+            }
+
+            const mod = modules[currentModIdx];
+            const rawText = cleanCitations(mod.content_text || mod.story_text || "");
+
+            correctAnswersInModule = 0;
+            totalQuestionsInModule = calculateModuleQuestions(mod);
+            updateScoreDisplay();
+
+            currentLayer = "READING";
+            qaContainer.classList.add('hidden');
+            qaContainer.classList.remove('math-mode');
+            fableContent.classList.remove('hidden');
+
+            const rendered = (typeof marked !== "undefined" && marked.parse)
+                ? marked.parse(rawText)
+                : `<pre style="white-space:pre-wrap;">${rawText.replace(/</g, "&lt;")}</pre>`;
+
+            fableContent.innerHTML = rendered + `
+                <div style="text-align:center; margin-top:36px;">
+                    <button id="manual-continue-btn" class="primary-action-btn" type="button">Start Questions</button>
+                </div>`;
+            $('manual-continue-btn').onclick = startQuestionPipeline;
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                try { await MathJax.typesetPromise([fableContent]); } catch (_) {}
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            timeLeft = 600;
+            updateTimerDisplay();
+            startTimer();
+        }
+
+        function startQuestionPipeline() {
+            clearPendingTransition();
+            const manualBtn = $('manual-continue-btn');
+            if (manualBtn) manualBtn.parentElement.style.display = "none";
+
+            activeLayerSequence = ALL_LAYERS.filter(l => layerEnabled[l]);
+            currentSequenceIdx = 0;
+
+            if (activeLayerSequence.length === 0) {
+                finalizeModule();
+                return;
+            }
+
+            currentLayer = activeLayerSequence[0];
+            qaContainer.classList.remove('hidden');
+            executeLayer();
+        }
+
+        function advanceLayer() {
+            currentSequenceIdx++;
+            if (currentSequenceIdx >= activeLayerSequence.length) {
+                finalizeModule();
+            } else {
+                currentLayer = activeLayerSequence[currentSequenceIdx];
+                executeLayer();
+            }
+        }
+
+        function executeLayer() {
+            clearPendingTransition();
+            const mod = modules[currentModIdx];
+            const showNotes = (currentLayer === "RECOGNITION" || currentLayer === "ACTIVE_RECALL");
+            const shuffleQs = (currentLayer === "RECOGNITION_2" || currentLayer === "ACTIVE_RECALL_2");
+
+            fableContent.classList.toggle('hidden', !showNotes);
+            qaDivider.classList.toggle('hidden', !showNotes);
+            qaContainer.classList.toggle('math-mode', currentLayer === "MATH");
+
+            const meta = {
+                RECOGNITION:     ["Recognition Layer 1 (Reference Notes Visible)", "var(--accent-blue)"],
+                RECOGNITION_2:   ["Recognition Layer 2 (Shuffled Recall)", "var(--accent-purple)"],
+                ACTIVE_RECALL:   ["Active Recall Layer 1 (Reference Notes Visible)", "var(--accent-orange)"],
+                ACTIVE_RECALL_2: ["Active Recall Layer 2 (Shuffled Recall)", "var(--accent-red)"],
+                MATH:            ["Math Layer (Code, Logic & Testing)", "var(--accent-green)"]
+            };
+
+            layerBadge.innerText = meta[currentLayer][0];
+            layerBadge.style.color = meta[currentLayer][1];
+
+            const items = [...getLayerItems(mod, currentLayer)];
+            layerQueue = shuffleQs ? shuffleArray(items) : items;
+            currentQIdx = 0;
+
+            if (layerQueue.length === 0) {
+                advanceLayer();
+                return;
+            }
+            renderCurrentQuestion();
+        }
+
+        async function renderCurrentQuestion() {
+            clearPendingTransition();
+            isTransitioning = false;
+
+            if (currentQIdx >= layerQueue.length) {
+                advanceLayer();
+                return;
+            }
+
+            const qData = layerQueue[currentQIdx];
+            qCounter.innerText = `Question ${currentQIdx + 1} of ${layerQueue.length}`;
+            qLabel.innerText = cleanCitations(qData.question || "");
+            feedbackLabel.innerText = "";
+
+            if (qData.options) {
+                textInputContainer.classList.add('hidden');
+                mcOptionsContainer.classList.remove('hidden');
+                mcOptionsContainer.innerHTML = "";
+
+                const correctClean = removePrefix(cleanCitations(qData.answer));
+                shuffleArray([...qData.options]).forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.type = "button";
+                    btn.className = "mc-option-btn";
+                    const displayOpt = removePrefix(cleanCitations(opt));
+                    btn.innerText = displayOpt;
+                    btn.dataset.optionValue = displayOpt.trim();
+                    btn.onclick = () => submitMultipleChoice(displayOpt, correctClean, btn);
+                    mcOptionsContainer.appendChild(btn);
+                });
+            } else {
+                mcOptionsContainer.classList.add('hidden');
+                textInputContainer.classList.remove('hidden');
+                aEntry.value = "";
+                aEntry.disabled = false;
+                submitTextBtn.disabled = false;
+                aEntry.focus();
+            }
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                try { await MathJax.typesetPromise([qaContainer]); } catch (_) {}
+            }
+
+            timeLeft = 300;
+            updateTimerDisplay();
+            startTimer();
+        }
+
+        function handleTimeOut() {
+            const qData = layerQueue[currentQIdx];
+            if (!qData) return;
+            if (qData.options) {
+                submitMultipleChoice("", removePrefix(cleanCitations(qData.answer)), null);
+            } else {
+                submitTextAnswer();
+            }
+        }
+
+        function processAnswer(isCorrect, displayAns, clickedBtn) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            isTransitioning = true;
+
+            if (isCorrect) {
+                correctAnswersInModule++;
+                correctAnswersOverall++;
+                if (clickedBtn) clickedBtn.classList.add('selected-correct');
+                feedbackLabel.innerText = "Correct!";
+                feedbackLabel.style.color = "var(--accent-green)";
+            } else {
+                if (clickedBtn) clickedBtn.classList.add('selected-incorrect');
+                mcOptionsContainer.querySelectorAll('.mc-option-btn').forEach(btn => {
+                    if (btn.dataset.optionValue === displayAns.trim()) {
+                        btn.classList.add('selected-correct');
+                    }
+                });
+                feedbackLabel.innerText = `Incorrect!\nCorrect: ${displayAns}`;
+                feedbackLabel.style.color = "var(--accent-red)";
+            }
+
+            updateScoreDisplay();
+            nextStepTimeout = setTimeout(() => {
+                currentQIdx++;
+                renderCurrentQuestion();
+            }, isCorrect ? 1000 : 3500);
+        }
+
+        function submitMultipleChoice(selectedOption, correctOption, clickedBtn) {
+            mcOptionsContainer.querySelectorAll('.mc-option-btn').forEach(btn => btn.disabled = true);
+            processAnswer(selectedOption.trim() === correctOption.trim(), correctOption, clickedBtn);
+        }
+
+        function submitTextAnswer() {
+            if (aEntry.disabled) return;
+            aEntry.disabled = true;
+            submitTextBtn.disabled = true;
+
+            const userAns = aEntry.value.trim().toLowerCase();
+            const rawAns = layerQueue[currentQIdx].answer;
+            const accepted = Array.isArray(rawAns)
+                ? rawAns.map(a => String(a).trim().toLowerCase())
+                : [String(rawAns).trim().toLowerCase()];
+            const displayAns = Array.isArray(rawAns) ? rawAns[0] : String(rawAns);
+
+            processAnswer(accepted.includes(userAns), displayAns, null);
+        }
+
+        async function finalizeModule() {
+            clearPendingTransition();
+            clearInterval(timerInterval);
+            timerInterval = null;
+            isTransitioning = true;
+
+            qaContainer.classList.add('hidden');
+            fableContent.classList.remove('hidden');
+
+            const scorePercent = totalQuestionsInModule > 0
+                ? Math.round((correctAnswersInModule / totalQuestionsInModule) * 100)
+                : 100;
+
+            if (scorePercent < 80) {
+                correctAnswersOverall -= correctAnswersInModule;
+                fableContent.innerHTML += `<div style="text-align:center; color:var(--accent-red); margin-top:30px; font-weight:bold; font-size:24px;">Score: ${scorePercent}% (80% Required)<br>Restarting Module...</div>`;
+                updateScoreDisplay();
+                nextStepTimeout = setTimeout(prepareModule, 3500);
+            } else {
+                fableContent.innerHTML += `<div style="text-align:center; color:var(--accent-green); margin-top:30px; font-weight:bold; font-size:24px;">Module Cleared! Score: ${scorePercent}%<br>Advancing...</div>`;
+                currentModIdx++;
+                await fetch('/api/progress', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ current_mod_idx: currentModIdx })
+                });
+                nextStepTimeout = setTimeout(prepareModule, 2500);
+            }
+        }
+
+        function applyLayerUpdate() {
+            calculateOverallQuestions();
+            if (modules.length === 0 || currentModIdx >= modules.length) return;
+
+            totalQuestionsInModule = calculateModuleQuestions(modules[currentModIdx]);
+            updateScoreDisplay();
+            if (currentLayer === "READING") return;
+
+            activeLayerSequence = ALL_LAYERS.filter(l => layerEnabled[l]);
+            if (activeLayerSequence.length === 0) {
+                finalizeModule();
+                return;
+            }
+
+            if (!activeLayerSequence.includes(currentLayer)) {
+                const oldIdx = ALL_LAYERS.indexOf(currentLayer);
+                const nextIdx = activeLayerSequence.findIndex(l => ALL_LAYERS.indexOf(l) > oldIdx);
+                if (nextIdx === -1) {
+                    finalizeModule();
+                } else {
+                    currentSequenceIdx = nextIdx;
+                    currentLayer = activeLayerSequence[nextIdx];
+                    executeLayer();
+                }
+            } else {
+                currentSequenceIdx = activeLayerSequence.indexOf(currentLayer);
+            }
+        }
+
+        async function init() {
+            overlaySubtitle.innerText = "Loading modules...";
+
+            settingsGearBtn.addEventListener('click', openSettingsModal);
+            closeSettingsX.addEventListener('click', closeSettingsModal);
+            closeSettingsBtn.addEventListener('click', closeSettingsModal);
+            settingsBackdrop.addEventListener('click', (e) => {
+                if (e.target === settingsBackdrop) closeSettingsModal();
+            });
+
+            const toggleMap = [
+                ['chk-rec1', 'RECOGNITION'],
+                ['chk-rec2', 'RECOGNITION_2'],
+                ['chk-arc1', 'ACTIVE_RECALL'],
+                ['chk-arc2', 'ACTIVE_RECALL_2'],
+                ['chk-math', 'MATH']
+            ];
+            toggleMap.forEach(([id, key]) => {
+                $(id).addEventListener('change', (e) => {
+                    layerEnabled[key] = e.target.checked;
+                    applyLayerUpdate();
+                });
+            });
+
+            pauseBtn.addEventListener('click', toggleManualPause);
+            submitTextBtn.addEventListener('click', submitTextAnswer);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Escape' && isSettingsOpen) {
+                    closeSettingsModal();
+                } else if (e.code === 'Space' && hasStarted && !isSettingsOpen && document.activeElement !== aEntry) {
+                    e.preventDefault();
+                    toggleManualPause();
+                } else if (e.code === 'Enter' && document.activeElement === aEntry && !textInputContainer.classList.contains('hidden')) {
+                    submitTextAnswer();
+                }
+            });
+
+            startOverlay.addEventListener('click', () => {
+                if (!isLoaded) return;
+                if (loadError) {
+                    alert(`Fix MODULES.json and refresh:\n\n${loadError}`);
+                    return;
+                }
+                startOverlay.classList.add('hidden');
+                hasStarted = true;
+                if (modules.length > 0) {
+                    calculateOverallQuestions();
+                    prepareModule();
+                } else {
+                    fableContent.innerHTML = "<h2 style='color:var(--accent-red);'>Error: No modules found in MODULES.json.</h2>";
+                }
+            });
+
+            try {
+                const progRes = await fetch('/api/progress');
+                if (progRes.ok) {
+                    const progData = await progRes.json();
+                    currentModIdx = progData.current_mod_idx || 0;
+                }
+
+                const modRes = await fetch('/api/modules');
+                if (!modRes.ok) {
+                    const errText = await modRes.text();
+                    throw new Error(`/api/modules (${modRes.status}): ${errText}`);
+                }
+                modules = await modRes.json();
+                overlaySubtitle.innerText = `Click anywhere to start (${modules.length} module${modules.length === 1 ? '' : 's'} ready)`;
+            } catch (e) {
+                console.error("Init Error:", e);
+                loadError = e.message;
+                overlaySubtitle.style.color = '#FF8A80';
+                overlaySubtitle.innerText = `Load Error: ${loadError}`;
+            } finally {
+                isLoaded = true;
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
